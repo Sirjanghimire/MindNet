@@ -45,3 +45,13 @@ class Layer:
             params.extend(neuron.parameters())
 
         return params
+layer = Layer(3, 4)
+
+x = [Value(2), Value(3), Value(4)]
+
+outputs = layer(x)
+
+for output in outputs:
+    print(output.data)
+
+print("Total parameters:", len(layer.parameters()))
