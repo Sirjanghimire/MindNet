@@ -25,3 +25,27 @@ class Value:
 
         out._backward = _backward
         return out
+    
+    def backward(self):
+
+        topo = []
+        visited = set()
+
+        def build_topo(node):
+            if node not in visited:
+                visited.add(node)
+
+                for parent in node.parents:
+                    build_topo(parent)
+
+                topo.append(node)
+
+        build_topo(self)
+
+        for node in topo:
+            node.grad = 0.0
+
+        self.grad = 1.0
+
+        for node in reversed(topo):
+            node._backward()
