@@ -1,6 +1,9 @@
 import random
+
 from engine import Value
 from nn import MLP
+from losses import mse_loss
+from optim import SGD, Adam
 
 random.seed(42)
 
@@ -9,39 +12,27 @@ Y = [-1, 1, 1, -1]
 
 model = MLP(2, [4, 1])
 
-lr = 0.1
+optimizer = Adam(model.parameters(), lr=0.01)
+
 epochs = 1000
 
 for epoch in range(epochs):
 
-    # Forward propagation
-    predictions = []
+    predictions = [
+        model([Value(i) for i in x])[0]
+        for x in X
+    ]
 
-    for x in X:
-        inputs = [Value(i) for i in x]
-        prediction = model(inputs)[0]
-        predictions.append(prediction)
+    loss = mse_loss(predictions, Y)
 
-    # Mean squared error
-    loss = Value(0.0)
-
-    for prediction, target in zip(predictions, Y):
-        loss = loss + (prediction - Value(target)) ** 2
-
-    loss = loss * Value(1 / len(Y))
-
-    # Backpropagation
+    optimizer.zero_grad()
     loss.backward()
-
-    # Gradient descent
-    for p in model.parameters():
-        p.data -= lr * p.grad
+    optimizer.step()
 
     if epoch % 100 == 0:
         print(f"Epoch: {epoch}, Loss: {loss.data:.6f}")
 
 
-# Evaluate the trained network
 print("\nFinal predictions:")
 
 for x, y in zip(X, Y):
