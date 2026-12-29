@@ -23,15 +23,25 @@ class Neuron:
     def parameters(self):
         return self.w + [self.b]
 
-neuron = Neuron(3)
+class Layer:
 
-x = [Value(2), Value(3), Value(4)]
+    def __init__(self, nin, nout):
+        self.neurons = [
+            Neuron(nin) for _ in range(nout)
+        ]
 
-output = neuron(x)
+    def __call__(self, x):
+        outputs = []
 
-print("Output:", output.data)
+        for neuron in self.neurons:
+            outputs.append(neuron(x))
 
-output.backward()
+        return outputs
 
-for p in neuron.parameters():
-    print("Parameter:", p.data, "Gradient:", p.grad)
+    def parameters(self):
+        params = []
+
+        for neuron in self.neurons:
+            params.extend(neuron.parameters())
+
+        return params
