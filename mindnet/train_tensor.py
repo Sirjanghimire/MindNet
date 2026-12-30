@@ -2,7 +2,7 @@ import numpy as np
 
 from tensor import Tensor
 from tensor_nn import TensorMLP
-from optim import SGD
+from optim import Adam
 
 np.random.seed(42)
 
@@ -14,7 +14,7 @@ X = Tensor([[0, 0],
 Y = Tensor([[-1], [1], [1], [-1]])
 
 model = TensorMLP(2, [4, 1])
-optimizer = SGD(model.parameters(), lr=0.1)
+optimizer = Adam(model.parameters(), lr=0.1)
 
 for epoch in range(1000):
 

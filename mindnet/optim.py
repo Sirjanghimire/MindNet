@@ -1,5 +1,5 @@
 import math
-
+import numpy as np
 
 class SGD:
 
@@ -16,7 +16,7 @@ class SGD:
             p.grad = 0.0
 class Adam:
 
-    def __init__(self, parameters, lr=0.001,
+    def __init__(self, parameters, lr=0.01,
                  beta1=0.9, beta2=0.999, eps=1e-8):
 
         self.parameters = list(parameters)
@@ -26,10 +26,17 @@ class Adam:
         self.beta2 = beta2
         self.eps = eps
 
-        self.m = [0.0 for p in self.parameters]
-        self.v = [0.0 for p in self.parameters]
-
         self.t = 0
+
+        self.m = [
+            np.zeros_like(p.data)
+            for p in self.parameters
+        ]
+
+        self.v = [
+            np.zeros_like(p.data)
+            for p in self.parameters
+        ]
 
     def step(self):
 
@@ -46,22 +53,25 @@ class Adam:
 
             self.v[i] = (
                 self.beta2 * self.v[i]
-                + (1 - self.beta2) * g ** 2
+                + (1 - self.beta2) * g**2
             )
 
-            m_hat = self.m[i] / (1 - self.beta1 ** self.t)
-            v_hat = self.v[i] / (1 - self.beta2 ** self.t)
+            m_hat = self.m[i] / (
+                1 - self.beta1**self.t
+            )
 
-            p.data -= (
-                self.lr * m_hat
-                / (math.sqrt(v_hat) + self.eps)
+            v_hat = self.v[i] / (
+                1 - self.beta2**self.t
+            )
+
+            p.data -= self.lr * m_hat / (
+                np.sqrt(v_hat) + self.eps
             )
 
     def zero_grad(self):
-        for p in self.parameters:
-            p.grad = 0.0
-import numpy as np
 
+        for p in self.parameters:
+            p.grad = np.zeros_like(p.data)
 
 class SGD:
 
