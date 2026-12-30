@@ -14,7 +14,7 @@ X = Tensor([[0, 0],
 Y = Tensor([[-1], [1], [1], [-1]])
 
 model = TensorMLP(2, [4, 1])
-optimizer = Adam(model.parameters(), lr=0.1)
+optimizer = Adam(model.parameters(), lr=0.01)
 
 for epoch in range(1000):
 
