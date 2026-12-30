@@ -1,0 +1,414 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MindNet — Deep Learning Playground</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #0b111c;
+    color: #e2e8f0;
+    font-family: Arial, sans-serif;
+}
+
+main {
+    max-width: 1200px;
+    margin: auto;
+    padding: 30px;
+}
+
+h1 { color: #5eead4; margin-bottom: 6px; }
+h2 { font-size: 18px; margin-top: 0; }
+p { color: #94a3b8; }
+
+.layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 20px;
+}
+
+.panel {
+    background: #131d2c;
+    border: 1px solid #263549;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 18px;
+}
+
+label {
+    display: block;
+    margin: 18px 0 8px;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    background: #0b111c;
+    color: white;
+    border: 1px solid #334155;
+    border-radius: 7px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 24px;
+    background: #5eead4;
+    color: #0b111c;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+button:disabled { opacity: 0.5; }
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.metric {
+    background: #131d2c;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.metric span {
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.metric strong {
+    display: block;
+    font-size: 24px;
+    color: #5eead4;
+    margin-top: 8px;
+}
+
+canvas { width: 100%; height: auto; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+td, th {
+    border-bottom: 1px solid #263549;
+    padding: 12px 5px;
+}
+
+th { color: #94a3b8; font-size: 13px; }
+#status { font-size: 13px; }
+
+@media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: 1fr; }
+    main { padding: 15px; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>MindNet</h1>
+<p>A neural network playground powered by our own autograd engine.</p>
+
+<div class="layout">
+
+<aside class="panel">
+    <h2>Training configuration</h2>
+
+    <form id="trainingForm">
+
+        <label for="optimizer">Optimizer</label>
+        <select id="optimizer">
+            <option value="adam">Adam</option>
+            <option value="sgd">SGD</option>
+        </select>
+
+        <label for="lr">Learning rate</label>
+        <input id="lr" type="number"
+               value="0.1" min="0.0001"
+               max="1" step="any" required>
+
+        <label for="neurons">Hidden neurons</label>
+        <input id="neurons" type="number"
+               value="4" min="1" max="32" required>
+
+        <label for="epochs">Epochs</label>
+        <input id="epochs" type="number"
+               value="1000" min="1" max="5000" required>
+
+        <button id="trainButton" type="submit">
+            Train Network
+        </button>
+    </form>
+
+    <p id="status">Ready to train.</p>
+</aside>
+
+<section>
+
+    <div class="metrics">
+        <div class="metric">
+            <span>Final loss</span>
+            <strong id="loss">—</strong>
+        </div>
+
+        <div class="metric">
+            <span>Training accuracy</span>
+            <strong id="accuracy">—</strong>
+        </div>
+
+        <div class="metric">
+            <span>Parameters</span>
+            <strong id="parameters">—</strong>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Network architecture</h2>
+        <canvas id="network" width="640" height="240"></canvas>
+    </div>
+
+    <div class="panel">
+        <h2>Training loss — logarithmic scale</h2>
+        <canvas id="chart" width="640" height="250"></canvas>
+    </div>
+
+    <div class="panel">
+        <h2>XOR predictions</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Input</th>
+                    <th>Target</th>
+                    <th>Prediction</th>
+                </tr>
+            </thead>
+            <tbody id="predictions"></tbody>
+        </table>
+    </div>
+
+</section>
+</div>
+</main>
+
+<script>
+
+function drawNetwork(hidden) {
+
+    const canvas = document.getElementById("network");
+    const ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const shown = Math.min(hidden, 10);
+
+    const sizes = [2, shown, 1];
+    const positions = [];
+
+    sizes.forEach((size, layer) => {
+
+        const nodes = [];
+
+        for (let i = 0; i < size; i++) {
+            nodes.push({
+                x: 70 + layer * 250,
+                y: 20 + (i + 1) * 180 / (size + 1)
+            });
+        }
+
+        positions.push(nodes);
+    });
+
+    for (let l = 0; l < positions.length - 1; l++) {
+
+        for (const a of positions[l]) {
+            for (const b of positions[l + 1]) {
+
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.strokeStyle = "#334e68";
+                ctx.stroke();
+            }
+        }
+    }
+
+    positions.forEach((nodes, layer) => {
+
+        nodes.forEach(node => {
+
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, 8, 0, Math.PI * 2);
+
+            ctx.fillStyle = ["#38bdf8", "#818cf8", "#5eead4"][layer];
+
+            ctx.fill();
+        });
+    });
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "13px Arial";
+
+    ctx.fillText("Input: 2", 45, 230);
+    ctx.fillText(
+        "Hidden: " + hidden + (hidden > 10 ? " (10 shown)" : ""),
+        260, 230
+    );
+    ctx.fillText("Output: 1", 540, 230);
+}
+
+
+function drawChart(history) {
+
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const values = history.map(
+        value => Math.log10(Math.max(value, 1e-15))
+    );
+
+    const min = Math.floor(Math.min(...values));
+    const max = Math.max(min + 1, Math.ceil(Math.max(...values)));
+
+    const left = 65;
+    const top = 15;
+    const width = 550;
+    const height = 200;
+
+    ctx.font = "12px Arial";
+
+    const tickStep = Math.max(1, Math.ceil((max - min) / 5));
+
+    for (let tick = max; tick >= min; tick -= tickStep) {
+
+        const y = top + (max - tick) / (max - min) * height;
+
+        ctx.strokeStyle = "#263549";
+
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(left + width, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText("1e" + tick, 10, y + 4);
+    }
+
+    ctx.beginPath();
+
+    values.forEach((value, i) => {
+
+        const x = left + i / Math.max(1, values.length - 1) * width;
+        const y = top + (max - value) / (max - min) * height;
+
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+
+    ctx.strokeStyle = "#5eead4";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("Epoch 0", left, 240);
+    ctx.fillText("Epoch " + (history.length - 1), 515, 240);
+}
+
+
+document.getElementById("trainingForm").addEventListener(
+    "submit", async function(event) {
+
+        event.preventDefault();
+
+        const button = document.getElementById("trainButton");
+        const status = document.getElementById("status");
+
+        const configuration = {
+            optimizer: document.getElementById("optimizer").value,
+            learning_rate: Number(document.getElementById("lr").value),
+            hidden_neurons: Number(document.getElementById("neurons").value),
+            epochs: Number(document.getElementById("epochs").value)
+        };
+
+        button.disabled = true;
+        status.textContent = "Training neural network...";
+
+        try {
+
+            const response = await fetch("/train", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(configuration)
+            });
+
+            if (!response.ok) {
+                throw new Error("Training request failed: " + response.status);
+            }
+
+            const data = await response.json();
+
+            document.getElementById("loss").textContent =
+                data.final_loss.toExponential(3);
+
+            document.getElementById("accuracy").textContent =
+                (data.accuracy * 100).toFixed(1) + "%";
+
+            document.getElementById("parameters").textContent =
+                data.total_parameters;
+
+            drawChart([...data.loss_history, data.final_loss]);
+            drawNetwork(configuration.hidden_neurons);
+
+            const table = document.getElementById("predictions");
+            table.replaceChildren();
+
+            const inputs = ["0, 0", "0, 1", "1, 0", "1, 1"];
+            const targets = [-1, 1, 1, -1];
+
+            data.predictions.forEach((prediction, i) => {
+
+                const row = table.insertRow();
+
+                row.insertCell().textContent = inputs[i];
+                row.insertCell().textContent = targets[i];
+                row.insertCell().textContent = prediction[0].toFixed(6);
+            });
+
+            status.textContent = "Training completed successfully.";
+
+        } catch (error) {
+
+            status.textContent = error.message;
+
+        } finally {
+
+            button.disabled = false;
+        }
+    }
+);
+
+drawNetwork(4);
+
+</script>
+</body>
+</html>

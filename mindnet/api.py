@@ -86,3 +86,13 @@ def train(request: TrainingRequest):
             p.data.size for p in model.parameters()
         )
     }
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
+frontend_path = Path(__file__).resolve().parent.parent / "frontend"
+
+app.mount(
+    "/playground",
+    StaticFiles(directory=frontend_path, html=True),
+    name="playground"
+)
